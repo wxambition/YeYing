@@ -1,0 +1,1 @@
+{"type":"object","properties":{"action":{"type":"string","enum":["companion","follow","rest"]},"note":{"type":"string"},"goal":{"type":"string"},"then":{"type":"string","enum":["companion","follow","rest"]},"seconds":{"type":"integer"}},"required":["action","note","goal","then","seconds"],"additionalProperties":false}
