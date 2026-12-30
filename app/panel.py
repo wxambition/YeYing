@@ -18,7 +18,7 @@ title=label('夜影',21)
 info=label('',11)
 detail=label('',10,'#b4b8ce')
 action=label('',10,'#b4b8ce')
-modes=dict(come='靠近后等候',gpt="GPT",wood='采一棵树',companion='陪伴',follow='跟随',pause='暂停',manual='手动',stop='已急停')
+modes=dict(hunt='猎牛',come='靠近后等候',gpt="GPT",wood='采一棵树',companion='陪伴',follow='跟随',pause='暂停',manual='手动',stop='已急停')
 states={'nearby':'在搭档身边','scanning':'看看周围','wandering':'在附近走动','moving':'移动中','following':'跟上搭档','waiting':'等待进入世界','waiting for leader':'等待搭档','no path':'未找到平地路线','manual focus':'夜影窗口在前台','unsafe':'地面、饥饿或服务器检查未通过','low health':'血量较低','out of range':'距离或高差过大','needs terrain mod':'等待地形数据','blocked':'路线受阻',**modes}
 states.update({'need scan':'搜索树冠','approach':'走向树干','aiming':'瞄准原木','cutting':'正在采集','pickup':'捡取掉落物','no tree':'附近没有符合条件的小树','wood timeout':'超时，已停手','tree lost':'目标超出视野','tree changed':'树干已改变','missing scan':'请启动 0.4.0 客户端','pickup missed':'未确认拾取','offline':'离线'})
 states['rest']='原地休息'

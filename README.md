@@ -1,98 +1,62 @@
 # YeYing · 夜影
 
-在 Minecraft Java 版里按 **T**，跟另一个真实客户端里的玩家说话。你操作自己的角色，夜影用另一个账号进服。Python 后台把聊天和游戏观察交给 GPT，夜影客户端里的 Fabric 桥接负责走路、转头、采集和发言。两个窗口不需要共享鼠标键盘输入。
+夜影是一个用独立玩家身份进入 Minecraft Java 版的中文玩伴。你照常用 PCL 玩，他用 Mineflayer 在后台连接同一个世界，无需第二个游戏窗口，也不接管键鼠。
 
-**实验版 · Windows · Minecraft Java 1.21.4 · 本机测试服**。仓库提供源码。游戏、账号、服务端、启动器和模型登录需要自行准备。
+**当前范围**　Windows、本机 Java 1.21.4 离线测试服、一个搭档和一个夜影。尚未接入微软正版认证。请勿把离线服开放到公网或局域网，玩家名可以被冒用。
 
-## 先看一个例子
+## 夜影会怎样和你玩
 
-> 夜影，砍一棵树，然后回来等我。
+夜影话少，有主见，喜欢把关心藏在顺手做的小事里。游戏里有两种实现方式。
 
-模型在模拟场景中为这句话返回了以下计划。
-
-~~~json
-{"action":"wood","next":["come","pause"],"reply":"好嘞，我去砍棵树，砍完就回来等你。"}
-~~~
-
-回复表示他打算做什么。后台会检查附近有没有合适的小树，对准树干、采集，再检查背包中的原木数量。确认增加后才开始返程，靠近到约三格时停下。如果没找到树、没捡到原木或找不到路，任务会中止并尝试在公屏说明情况。
-
-## 这一版能做什么
-
-| 你可以试试 | 实际行为和限制 |
+| 你做的事 | 本地规则 |
 | --- | --- |
-| 「你觉得房子盖在哪儿好？」 | 用夜影账号在公屏回复。保留本次会话最近四轮上下文。 |
-| 「跟着我」或「来我这儿等我」 | 前者持续跟随，后者到达后停下。寻路只考虑附近 9×9 的同高度可走格。 |
-| 「你在附近逛逛」 | 在搭档附近活动，平滑调整朝向。陪伴模式离远了会跟上。 |
-| 「砍一棵树」 | 每次一棵带树冠的小直干树。只接受明确的有限说法，示例见上文。装饰树也可能被选中，请在可采集区域测试。 |
-| 「停下」或「急停」 | 单独发送时由本地程序优先处理。停下保留聊天，急停同时关闭聊天。 |
-| 面板里的「教夜影」 | 保存可编辑的偏好。后台记录最近 500 条阶段和采集经历，根据以往靠近结果调整跟随时长。 |
-| GPT 自主模式 | 单独开启，最多每五分钟请求一次两步计划，只在跟随、陪伴、休息中选择。聊天请求不受这个周期限制。 |
+| 说「我饿了」 | 状态安全且空闲时，先查牛排、面包、烤马铃薯、烤鸡肉和苹果。找到就报一叠的实际数量，问要留几个。不会自动扔出去。没找到再交给模型。 |
+| 说「谢啦」 | 安全空闲时简短回应。在六格内且没有寻路时会轻蹲一下。45 秒内不重复，战斗时略过。 |
+| 说「这次我来」「我自己来」「先别帮忙」 | 清掉待处理的搭档消息，丢弃还没返回的旧决策，转交停止命令。自保等后台模式仍可能工作。 |
+| 分头行动后回来 | 见过面后离开 24 格以外或离开加载范围至少 90 秒，再进入六格内，安全空闲时才打招呼。冷却十分钟，默认关闭闲时盯人。 |
 
-尚未实现通用挖矿、合成、建筑、战斗、语音、自动编写新技能或复杂地形导航。可以查配方不代表能操作工作台。当前版本限定本机地址，不支持公共服务器。
+其余对话交给本机登录的 Codex。角色设定引导他根据真实经历接梗，遇险先报重点，任务失败说清卡在哪里。模型有时会误解，请用背包、位置和实际结果核对。没有接入画面识别。
 
-## 安装和第一次运行
+## 首次运行
 
-准备 Windows、带 Tkinter 的 Python 3.11+、JDK 21，以及两个分开的 Java 版游戏实例。开发时使用 Fabric Loader 0.16.14 和 Fabric API 0.119.2+1.21.4。启动器可用 PCL。需要模型功能时，在本机登录 Codex，确保程序能找到支持 `codex exec` 的 `codex.exe`。普通跟随、陪伴和面板采集可独立运行。
-
-1. 用 Git 获取仓库。在项目根目录打开 PowerShell，将示例玩家名替换为两个游戏内的实际名字。这里只需要名字，不要填写密码或令牌。
+准备 Git、Node.js 和 npm（开发环境 Node 24）、带 Tk 的 Python 3.11+，以及已登录、可从命令行调用的 codex.exe。请自备游戏和服务端，在备份世界中测试。PowerShell 中执行以下命令。
 
 ~~~powershell
 git clone https://github.com/wxambition/YeYing.git
 Set-Location YeYing
+.\install.ps1
 python configure.py --bot DemoBot --leader DemoPlayer
+.\control.cmd
 ~~~
 
-2. 用夜影实例的 Fabric Loader JAR 编译桥接。将下面的示例路径换成启动器实际使用的路径。构建脚本会运行两组 Java 模拟测试。
+1. 将 DemoBot 换成夜影的独立玩家名，DemoPlayer 换成你的游戏名。两个名字必须不同。安装脚本会下载固定版本的 Mindcraft，应用本项目补丁，再按锁文件安装依赖和上游补丁。
+2. 自备的测试服在 server.properties 中设置以下三行，重启后用自己的客户端连接 127.0.0.1:25576。请先退出夜影旧版 PCL 窗口。内部 MindServer 还会占用 18476 端口。
+   ~~~properties
+   server-ip=127.0.0.1
+   server-port=25576
+   online-mode=false
+   ~~~
+3. 面板点「夜影上线」，等待状态更新。按 T 发 !stats 或 !inventory 检查连接，再试「夜影，跟我走」「看看附近有没有橡木」「帮我砍三块橡木原木」。普通聊天会被同服玩家看到。只接受已配置搭档的玩家聊天。
+4. 用 !stop 停当前任务。要彻底停止请点「急停并让夜影下线」或运行 STOP.cmd。关面板会关语音，夜影仍可在线。连接失败先看 runtime/mf.log、两个端口和玩家名。
 
-~~~powershell
-.\client-bridge\build.ps1 -LoaderJar 'D:\Minecraft\.minecraft\libraries\net\fabricmc\fabric-loader\0.16.14\fabric-loader-0.16.14.jar'
-~~~
+### 可选语音和教导
 
-3. 仅在夜影实例的 `mods` 里放入 Fabric API 和生成的 `build/yeying.jar`。把配置脚本打印的 `"-Dyeying.home=项目绝对路径"` 添加到该实例的 **JVM 参数**。路径指向仓库根目录。移动项目后要更新这个参数。更换玩家名请先退出后台和夜影客户端。
-4. 准备本地 1.21.4 测试服，绑定 `127.0.0.1`，端口设为 `25576`。两个客户端都用 **127.0.0.1:25576** 进服。保留服务器身份验证，使用获授权的账号。建议先备份世界，在安全的平地测试。
-5. 让夜影离开菜单并切到后台，自己操作搭档窗口。首次测试让两人相距约六格，保持满血、饱食并站在平地。双击 `control.cmd`，先点「跟随」再点「暂停」验证连接。
-6. 点「开启 T 聊天」，切回自己的游戏窗口，按 T 发一句「夜影，过来等我」。聊天独立于 GPT 自主模式。紧急情况双击 `STOP.cmd`。**关闭面板不会结束后台。**
+首次安装可以改用 `.\install.ps1 -Voice`，已安装也可补跑。会额外下载 Python 依赖和 SenseVoice 模型。准备麦克风和 Windows 中文语音，在面板开启语音，按住 F8 说话，松开识别。识别可能有误，文本能触发游戏动作。语音输入后两分钟内回复走本地朗读，收到搭档文字消息会切回文字。
 
-可选配方查询从 `server/versions/1.21.4/server-1.21.4.jar` 读取本地数据。缺少该文件时配方列表为空，其他功能仍可用。
+识别与合成在本机完成。对话、游戏观察、识别后的文字和保存的教导可能随请求发给 Codex，消耗运行者自己的登录额度。仓库不附账号或密钥。面板「保存教导」用于补充长期偏好，模型读取 runtime/lessons.txt 前 800 个字符。不要写入秘密，也不要分享 runtime 下的日志、历史和配置。
 
-## 代码怎么工作
+## 实现与扩展
 
-~~~mermaid
-flowchart LR
-    A[搭档的普通公屏消息] --> B[夜影客户端 Fabric 桥接]
-    B --> C[Python 消息过滤与观察]
-    C --> D[Codex / GPT]
-    D --> E[技能校验与任务队列]
-    E --> F[本地寻路与动作控制]
-    F --> B
-    B --> G[游戏状态与背包变化]
-    G --> E
-~~~
+- [角色卡](characters/yeying.json) 的 identity、speech、decisions 影响模型判断。social 定义触发条件、间隔和台词，modes 控制自保、脱困、自卫、捡物等行为。默认关闭主动狩猎和主动攻击。
+- [社交逻辑](mindcraft/personality.mjs) 与 [游戏事件](mindcraft/yeying_io.js) 处理距离、状态、背包及语音。[模型适配](mindcraft/yeying.js) 调用 Codex CLI。[面板](app/mf.py) 管理上下线和状态。
+- [启动配置](mindcraft/launch.js) 和 [上游改动](mindcraft/upstream.patch) 接入 Mindcraft 的命令选择和执行。可尝试寻路、跟随、挖掘、放置、合成、装备、吃东西、收纳、攻击动物或怪物。结果受地形、材料、工具和寻路影响，未逐项实机验证。禁用动态写代码、作弊模式和视觉。游戏动作仍能改变世界。
+- 要添加第二种性格，可复制角色卡为 characters/chiliao.json，改写角色、台词和行为，在 PowerShell 设置 `$env:YEYING_ROLE='chiliao'` 后重新运行 control.cmd。换角色前先下线，用 configure.py 分配独立玩家名。历史按玩家名存放在 runtime/mindcraft-ref/bots 下，教导文件共用。当前只支持单实例切换。
+- 开发检查可运行 `node --test test-personality.mjs`（安装后）和 `python -m unittest discover -s app`。修改 mindcraft 下的适配文件后需重新部署到运行目录。若安装检测到旧补丁冲突，请备份 runtime 并在新目录安装。
+- [旧版 PCL 双客户端说明](PCL.md) 供保留 Fabric 桥接的用户使用，入口为 pcl-control.cmd。两种模式请分开运行。
 
-- [Bridge.java](client-bridge/Bridge.java) 监听 Fabric 玩家聊天事件，按玩家资料筛选发送者，读取游戏状态，调用夜影客户端的原版聊天接口。动作按游戏刻更新，移动指令缺少续期时释放按键。
-- [gamechat.py](app/gamechat.py) 处理聊天开关、会话、过期回复和本地停止口令。[gpt.py](app/gpt.py) 通过本机 Codex CLI 发起临时请求，使用 [chat.json](app/chat.json) 约束返回格式。
-- [skills.py](app/skills.py) 定义可用技能。每个聊天计划最多三步，拒绝重复、越权采树和无法到达的后续步骤。模型返回的文本不会作为终端或游戏命令执行。
-- [agent.py](app/agent.py) 负责约每 100 毫秒一次的本地控制循环。它根据位置、地形、生命值、饥饿值和窗口状态决定能否继续。移动要求夜影在后台且搭档在 24 格以内。
-- [experience.py](app/experience.py) 管理 SQLite 经历和配方查询。[panel.py](app/panel.py) 提供本地面板。[room.py](app/room.py) 的文字问答只在面板里显示。
+## 开源来源与致谢
 
-### 数据与权限
-
-开启游戏聊天后，指定搭档发出的每条普通公屏消息都可能调用模型并消耗额度。请求可能包含最近对话、教学本、游戏观察、背包及配方。自主模式和面板问答还可能发送坐标及近期经历。游戏回复全服可见。不要在聊天或教学本里写入秘密。
-
-玩家名本身不能证明身份。仅在可信本机环境使用，勿公开离线服。后台通过本地文件收发状态和指令，请限制项目目录的写入权限。`runtime/`、构建产物、存档和账号配置均由 Git 忽略。
-
-## 验证和开发
-
-~~~powershell
-python -m unittest discover -s app
-~~~
-
-Python 测试覆盖消息过滤、任务切换、失败中止、采集、寻路和记忆。Java 构建测试使用模拟客户端验证聊天收发、转向、按键释放和超时。GPT 已用模拟玩家数据验证上述多步计划。**完整的双客户端公屏指令、采集、返程和最终回报仍待实机联调。**
-
-## 参考与署名
-
-- [Mindcraft](https://github.com/mindcraft-bots/mindcraft)（[MIT](https://github.com/mindcraft-bots/mindcraft/blob/main/LICENSE)）提供了设计参考，尤其是[技能命令](https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/commands/actions.js)和[动作管理](https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/action_manager.js)。本项目在 Python 中独立实现受限计划、结果检查与中止逻辑，使用 Fabric 驱动独立客户端，不依赖 Mindcraft 服务或其 JavaScript 运行时。
-- [Mineflayer](https://github.com/PrismarineJS/mineflayer) 的 [physics.js](https://github.com/PrismarineJS/mineflayer/blob/master/lib/plugins/physics.js) 提供了转角差和限速逻辑。Java 移植部分保留 [MIT 许可与署名](client-bridge/Mineflayer-LICENSE.txt)，构建时一并打包。
-- [Fabric API](https://github.com/FabricMC/fabric) 提供客户端事件。[Yarn](https://github.com/FabricMC/yarn) 用于核对 1.21.4 的方法和字段映射。更换游戏版本需重新核对这些映射。
-
-第三方许可仅适用于相应部分。项目尚未为自有代码指定公开许可。
+- 基于 [Mindcraft 固定提交](https://github.com/mindcraft-bots/mindcraft/tree/a678dd2a9a63a701b5b6de41af6f2fc021310947) 的智能体、技能、命令和依赖补丁二次开发，保留 [MIT 声明](mindcraft/LICENSE)。本仓库维护角色、中文交互、本机控制和适配补丁。
+- [Mineflayer](https://github.com/PrismarineJS/mineflayer) 提供玩家客户端，[协议](https://github.com/PrismarineJS/node-minecraft-protocol)、[游戏数据](https://github.com/PrismarineJS/minecraft-data)、[物理](https://github.com/PrismarineJS/prismarine-physics) 和 [寻路](https://github.com/PrismarineJS/mineflayer-pathfinder) 支撑行动。战斗和采集使用 [mineflayer-pvp](https://github.com/PrismarineJS/mineflayer-pvp) 与 [mineflayer-collectblock](https://github.com/PrismarineJS/mineflayer-collectblock)。完整版本见 [依赖锁](mindcraft/package-lock.json)。
+- [Codex CLI](https://github.com/openai/codex) 负责推理。[sounddevice](https://github.com/spatialaudio/python-sounddevice) 采音，[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 运行 [SenseVoice](https://github.com/FunAudioLLM/SenseVoice)，Windows 系统语音负责朗读。
+- 旧客户端基于 [Fabric](https://fabricmc.net/) 和 [Yarn](https://github.com/FabricMC/yarn)。各依赖、模型与游戏遵循各自许可。

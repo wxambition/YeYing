@@ -12,4 +12,4 @@ runtime=root/'runtime'
 runtime.mkdir(exist_ok=True)
 for filename,value in [('account',args.bot),('leader',args.leader)]:
     (runtime/filename).write_text(value,encoding='ascii')
-print('JVM argument for the bot only: "-Dyeying.home='+str(root)+'"')
+print('Mineflayer ready. Only for legacy PCL mode use: "-Dyeying.home='+str(root)+'"')

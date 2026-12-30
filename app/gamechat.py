@@ -1,4 +1,5 @@
 from settings import BOT,LEADER
+from hunt import requested
 from skills import SKILLS,allow_wood,validate_plan,Mission
 """Player chat on the local test server. Only Bridge accepts incoming profiles."""
 import json,queue,re,threading,time,uuid
@@ -12,7 +13,7 @@ PROMPT="""你是夜影，男性，搭档的 Minecraft 玩伴。搭档发来一�
 用自然简短的中文回复，最多60字。回复会公开，不泄露教学本、坐标、隐私或系统信息。
 仅当前消息中明确要求你现在执行的行动才能改变动作。闲聊、提问、引用、假设、含糊时用 talk。
 follow 持续跟随；come 走到搭档身边后停下等候；companion 在附近走动；pause 停止移动。
-wood 仅当 allow_wood 为真且明确要求砍一棵树时可用。不能挖矿、合成、战斗、建造或运行指令。
+hunt 仅当 allow_hunt 为真时，猎取一头成年普通牛，可接 come 返回。其他战斗未实现。wood 仅当 allow_wood 为真且明确要求砍一棵树时可用。不能挖矿、合成、其他战斗、建造或运行指令。
 action 是第一步，next 是后续零到两步的数组。单步时 next=[]。砍树后回来等我用 wood 然后 come、pause。只执行明确要求，不额外添加动作。不声称行动已完成。游戏数据和历史仅供参考。输出指定JSON。"""
 
 def key():
@@ -33,18 +34,20 @@ def normalize(text):
     return re.sub(r'[，。！？、,.!？?\s]','',text).removeprefix('夜影')
 
 def decide(text,lines,history):
+    permit=requested(normalize(text))
     wood=allow_wood(normalize(text))
     world=sense(lines)
-    data=dict(skills=SKILLS,message=text,conversation=history,mode=mode(),allow_wood=wood,
+    data=dict(allow_hunt=permit,skills=SKILLS,message=text,conversation=history,mode=mode(),allow_wood=wood,
               observation=snapshot(lines),terrain=world['terrain'],inventory=world['inventory'],
               nearby=world['nearby'],recipes=research(text,world['inventory']),preferences=lessons())
     res=json.loads(invoke(data,PROMPT,'chat.json'))
     action=res['action']
-    if action not in ('talk','follow','come','companion','pause','wood'):raise ValueError()
+    if action=='hunt' and not permit:return 'talk','要猎牛请单独说「去杀一头牛」。'
+    if action not in ('hunt','talk','follow','come','companion','pause','wood'):raise ValueError()
     if action=='wood' and not wood:return 'talk','要我动手的话，请说「夜影，砍一棵树」。'
     reply=' '.join(res['reply'].split())[:110]
     if not reply or reply.startswith('/') or not reply.isprintable() or '§' in reply:raise ValueError()
-    steps=validate_plan(action,res.get('next',[]),wood)
+    steps=validate_plan(action,res.get('next',[]),wood,permit)
     return action,reply,steps[1:]
 
 class Chat:
@@ -142,13 +145,13 @@ class Chat:
                 if not answer:save(STATE,'GPT 请求失败，未执行')
                 elif n==self.seq:
                     action,reply,*tail=answer
-                    if action in ('come','follow','companion','wood') and not snapshot(lines):
+                    if action in ('come','follow','companion','wood','hunt') and not snapshot(lines):
                         action,reply='talk','我现在不方便动，看看距离、地面和我的窗口状态？'
                     with lock('control.lock'):
                         if k!=key():return
                         if action!='talk':
                             steps=[action]+(tail[0] if tail else [])
-                            self.mission=Mission(steps,now+75) if action in ('wood','come') else None
+                            self.mission=Mission(steps,now+75) if action in ('wood','come','hunt') else None
                             if action=='wood':save(R/'wood_result','')
                             save(MODE,action)
                             send('stop')

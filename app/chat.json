@@ -4,7 +4,7 @@
     "action": {
       "type": "string",
       "enum": [
-        "talk",
+        "hunt", "talk",
         "follow",
         "come",
         "companion",

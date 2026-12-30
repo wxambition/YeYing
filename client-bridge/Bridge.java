@@ -138,7 +138,7 @@ public class Bridge implements ClientModInitializer {
     }
     void stop(Object opts)throws Exception{
         for(String k:new HashSet<>(held))press(opts,k,false);
-        wood="";follow="";end=0;steering=false;walking=false;turnSpeed=0;
+        prey="";wood="";follow="";end=0;steering=false;walking=false;turnSpeed=0;
     }
     static void status(String s)throws Exception{
         Path tmp=dir.resolve("status.tmp");
@@ -155,6 +155,29 @@ public class Bridge implements ClientModInitializer {
         "oak_planks","spruce_planks","birch_planks","stone_bricks","deepslate","bedrock","bricks"));
     static boolean air(String b){return b.equals("air")||b.equals("cave_air")||b.equals("short_grass");}
     // One ticket authorizes only the selected upright trunk, never adjacent blocks.
+    String prey="";
+    static boolean cow(Object q)throws Exception{
+        return q!=null&&q.getClass().getName().equals("net.minecraft.class_1430")
+            &&!(boolean)get(q,6109)&&!(boolean)get(q,16914);
+    }
+    void strike(Object mc,Object p)throws Exception{
+        Object hit=field(mc,1765);
+        if(hit==null||!hit.getClass().getName().equals("net.minecraft.class_3966"))return;
+        Object q=get(hit,17782);
+        if(!cow(q)||!prey.equals(get(q,5667).toString())||(float)get(q,6032)<=0)return;
+        if(!local()||token().isEmpty()||!(boolean)get(p,24828)||(float)get(p,6032)<16
+            ||(int)get(get(p,7344),7586)<7||!"hunt".equals(new String(Files.readAllBytes(dir.resolve("mode")),"UTF-8").trim()))return;
+        if((float)p.getClass().getMethod("method_7261",float.class).invoke(p,0.0f)<.99f)return;
+        // Avoid collateral sword sweep around other living entities.
+        Class<?> living=Class.forName("net.minecraft.class_1309");
+        for(Object other:(Iterable<?>)get(field(mc,1687),18112)){
+            if(other==q||other==p||!living.isInstance(other))continue;
+            if(Math.abs(pos(other,23318)-pos(q,23318))<2.5 &&
+                Math.hypot(pos(other,23317)-pos(q,23317),pos(other,23321)-pos(q,23321))<2.6)return;
+        }
+        Method action=mc.getClass().getDeclaredMethod("method_1536");
+        action.setAccessible(true);action.invoke(mc);
+    }
     String wood="";
     int tx,ty,tz;
     static final Set<String> logs=new HashSet<>(Arrays.asList("oak_log","birch_log","spruce_log","cherry_log","acacia_log","jungle_log"));
@@ -227,16 +250,17 @@ public class Bridge implements ClientModInitializer {
             if((int)get(item,7947)>0&&trunk(get(item,7909).toString().replace("minecraft:","")))logCount+=(int)get(item,7947);
             if((int)get(item,7947)>0)items.append(i).append(':').append(item).append(';');
         }
-        StringBuilder mobs=new StringBuilder();
+        StringBuilder mobs=new StringBuilder(),cows=new StringBuilder();
         Class<?> living=Class.forName("net.minecraft.class_1309");
         int count=0;
         for(Object q:(Iterable<?>)get(world,18112)){
             if(q==p||!living.isInstance(q)||Math.hypot(pos(q,23317)-x,pos(q,23321)-z)>12)continue;
+            if(cow(q))cows.append(get(q,5667)).append(",").append(pos(q,23317)).append(",").append(pos(q,23318)).append(",").append(pos(q,23321)).append(",").append(get(q,6032)).append(";");
             mobs.append(get(q,5864)).append('@').append((int)Math.floor(pos(q,23317))).append(',').append((int)Math.floor(pos(q,23321))).append(';');
             if(++count==24)break;
         }
         return " server="+address+" ground="+get(p,24828)+" food="+get(get(p,7344),7586)+" grid="+grid+" wood="+logCount
-            +"\nitems "+items+"\nnear "+mobs+(Files.exists(dir.resolve("mode"))&&"wood".equals(new String(Files.readAllBytes(dir.resolve("mode")),"UTF-8").trim())?forest(mc,p,world,read,ctor,x,y,z):"");
+            +"\ncows "+cows+"\nitems "+items+"\nnear "+mobs+(Files.exists(dir.resolve("mode"))&&"wood".equals(new String(Files.readAllBytes(dir.resolve("mode")),"UTF-8").trim())?forest(mc,p,world,read,ctor,x,y,z):"");
     }
     void tick(Object mc){
         Object opts=null;
@@ -274,15 +298,15 @@ public class Bridge implements ClientModInitializer {
             if(pending){
                 String[] a=new String(Files.readAllBytes(file),"UTF-8").trim().split("\\s+");
                 Files.delete(file);
-                boolean drive=a[1].equals("steer")||a[1].equals("chop");
+                boolean drive=a[1].equals("hunt")||a[1].equals("steer")||a[1].equals("chop");
                 if(!drive||!steering)stop(opts);
                 result="rejected";
                 if(Math.abs(now-Long.parseLong(a[0]))<(drive?350:3000)){
                     result=a[1];
                     switch(a[1]){
-                        case "chop":
+                        case "hunt":case "chop":
                         case "steer":
-                            wood="";
+                            prey=a[1].equals("hunt")?a[5]:"";wood="";
                             if(a[1].equals("chop")){
                                 tx=Integer.parseInt(a[5]);ty=Integer.parseInt(a[6]);tz=Integer.parseInt(a[7]);wood=a[8];
                             }
@@ -316,6 +340,7 @@ public class Bridge implements ClientModInitializer {
                 if((boolean)get(mc,1569)){stop(opts);result="manual";}
                 else{
                     float error=turn(p,targetYaw,targetPitch);
+                    if(!prey.isEmpty()&&!walking&&error<5)strike(mc,p);
                     boolean go=walking && error<(held.contains("forward")?36:19) && clearAhead(world,p);
                     boolean cut=!walking && !wood.isEmpty() && error<1 && Math.abs(targetPitch-(float)get(p,36455))<1 && lockedOn(mc,world,p);
                     if(cut!=held.contains("mine"))press(opts,"mine",cut);

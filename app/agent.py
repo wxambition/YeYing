@@ -168,6 +168,9 @@ class Brain:
             self.__init__()
             self.last_mode=m
             self.idle=now+4
+        if m=='hunt':
+            from hunt import hunt
+            return hunt(self,lines,grid,x,y,z,now,direct,route)
         if m=='wood':return self.harvest(lines,info,grid,x,y,z,now)
         if dist>4.3 or (m=='come' and dist>3):self.chasing=True
         if dist<2.95:self.chasing=False
@@ -268,11 +271,20 @@ def run():
             if m=='gpt' and (pick,note)!=last_note:
                 save(R/'gpt_note',pick+' '+note)
                 last_note=pick,note
-            if task in ('follow','companion','wood','come'):
+            if task in ('follow','companion','wood','come','hunt'):
                 state,cmd=brain.decide(lines,task,now)
             elif m=='gpt':state,cmd='rest',None
             else:state,cmd=m,None
             wood_states=('need scan','approach','aiming','cutting','pickup')
+            if m=='hunt' and (not chat.mission or state not in ('tracking','dueling','pickup')):
+                with lock('control.lock'):
+                    if mode()=='hunt':
+                        if chat.mission:chat.finish(state,now)
+                        else:
+                            save(MODE,'pause')
+                            send('stop')
+                brain=Brain()
+                continue
             if m=='wood' and state not in wood_states:
                 with lock('control.lock'):
                     if mode()=='wood':
@@ -293,7 +305,7 @@ def run():
             if state=='blocked':
                 control('pause')
                 brain=Brain()
-            if state not in wood_states+('following','wandering','moving','nearby','scanning'):
+            if state not in wood_states+('tracking','dueling','following','wandering','moving','nearby','scanning'):
                 if active and m!='manual':
                     with lock('control.lock'):
                         if mode()==m:send('stop')

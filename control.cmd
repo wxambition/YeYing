@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-start "" pythonw.exe app\panel.py
+start "" pythonw.exe app\mf.py
